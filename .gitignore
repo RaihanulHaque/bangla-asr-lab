@@ -1,0 +1,26 @@
+# Local ONNX model weights (~1.5 GB total)
+models/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Audio test files & logs
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.ogg
+*.flac
+*.amr
+*.aac
+*.log
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+.env

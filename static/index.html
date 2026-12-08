@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Indic-Transcribe Bangla + English & Call Diarization</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c25;
+      --border: #2a3040;
+      --text: #e8ecf4;
+      --muted: #93a0b8;
+      --accent: #4f8cff;
+      --accent-hover: #3b78eb;
+      --danger: #ef4444;
+      --core: #a78bfa;
+      --flex: #34d399;
+      --spk1: #60a5fa;
+      --spk2: #34d399;
+      --spk3: #f59e0b;
+      --spk4: #f472b6;
+      --spk5: #a78bfa;
+      --spk6: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, "Noto Sans Bengali", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 26px 20px 60px;
+    }
+    header { margin-bottom: 18px; }
+    h1 { font-size: 1.55rem; margin: 0 0 6px; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin: 0; }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 9px 16px;
+      border-radius: 9px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1f2636;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    label.field-label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    select, input[type="file"] {
+      width: 100%;
+      background: #10141d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      background: #121722;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+    .toggle-row input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 720px) { .input-row { grid-template-columns: 1fr; } }
+    .box {
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #121620;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+    }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-record { background: #232a3b; color: var(--text); border: 1px solid var(--border); }
+    .btn-record.recording { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    audio { width: 100%; height: 38px; }
+    .status { font-size: 0.88rem; color: var(--muted); min-height: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+    .badge-core { background: rgba(167, 139, 250, 0.16); color: var(--core); }
+    .badge-flex { background: rgba(52, 211, 153, 0.16); color: var(--flex); }
+    .metrics { font-size: 0.8rem; color: var(--muted); }
+    .transcript {
+      min-height: 110px;
+      background: #10141d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 1.12rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .transcript.empty { color: #5b657a; font-size: 0.94rem; }
+    .btn-copy {
+      align-self: flex-end;
+      background: #232a3b;
+      color: var(--text);
+      font-size: 0.82rem;
+      padding: 6px 12px;
+    }
+    .turn-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .turn-card {
+      background: #10141d;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--spk1);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .turn-card:hover { background: #161c29; }
+    .turn-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 0.82rem;
+    }
+    .turn-speaker { font-weight: 700; }
+    .turn-time { color: var(--muted); font-family: monospace; }
+    .turn-text { font-size: 1.08rem; line-height: 1.65; }
+    .history-item { border-top: 1px solid var(--border); padding: 12px 0; font-size: 0.9rem; }
+    .history-item:first-child { border-top: none; }
+    .history-meta { color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Indic-Transcribe Bangla + English & Call Diarization</h1>
+      <p class="subtitle">
+        Local ONNX Runtime — <strong>Indic-Transcribe Core & Flex/Mixed</strong> + <strong>NVIDIA Nemotron 3 Diarization (INT8)</strong>
+      </p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('single', this)">1. Single Clip Compare (Core vs Flex)</button>
+      <button class="tab-btn" onclick="switchTab('call', this)">2. Call Recording + Speaker Diarization (Nemotron 3)</button>
+    </div>
+
+    <!-- TAB 1: SINGLE CLIP COMPARE -->
+    <div id="tab-single" class="tab-content active">
+      <div class="panel">
+        <div class="controls">
+          <div>
+            <label class="field-label" for="lang">Language</label>
+            <select id="lang">
+              <option value="bn" selected>Bengali (bn)</option>
+              <option value="en">English (en)</option>
+              <option value="hi">Hindi (hi)</option>
+              <option value="as">Assamese (as)</option>
+              <option value="ur">Urdu (ur)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mode">Output Mode</label>
+            <select id="mode">
+              <option value="mixed" selected>Mixed (Bangla + English Latin words)</option>
+              <option value="native">Native (Pure Bengali script)</option>
+              <option value="romanized">Romanized (Banglish / Latin script)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="target">Models to Run</label>
+            <select id="target">
+              <option value="both" selected>Compare Both Side-by-Side</option>
+              <option value="flex">Flex / Mixed (4-bit) Only</option>
+              <option value="core">Core (INT4) Only</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="strictBnEn" checked />
+          <span><strong>Strict Bangla + English Only</strong> (logit masking: blocks Hindi/Devanagari, Urdu, Tamil, and all other scripts)</span>
+        </label>
+
+        <div class="input-row">
+          <div class="box">
+            <label class="field-label">Record from Microphone</label>
+            <div class="btn-row">
+              <button id="recBtn" class="btn-record">Start Recording</button>
+              <span id="recTimer" class="status">00:00</span>
+            </div>
+            <audio id="previewAudio" controls style="display:none;"></audio>
+          </div>
+
+          <div class="box">
+            <label class="field-label">Or Upload an Audio File</label>
+            <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" />
+            <div class="status">Supports WAV, MP3, M4A, OGG, FLAC, WebM.</div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top: 16px;">
+          <button id="runBtn" class="btn-primary" disabled>Transcribe Audio</button>
+          <span id="statusText" class="status">Record or upload an audio clip to begin.</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="result-card">
+          <div class="card-head">
+            <span class="badge badge-core">CORE INT4</span>
+            <span id="coreMetrics" class="metrics">Waiting...</span>
+          </div>
+          <div id="coreText" class="transcript empty">Transcript from Core INT4 will appear here.</div>
+          <button class="btn-copy" onclick="copyText('coreText')">Copy</button>
+        </div>
+
+        <div class="result-card">
+          <div class="card-head">
+            <span class="badge badge-flex">FLEX / MIXED 4-BIT</span>
+            <span id="flexMetrics" class="metrics">Waiting...</span>
+          </div>
+          <div id="flexText" class="transcript empty">Transcript from Flex / Mixed 4-bit will appear here.</div>
+          <button class="btn-copy" onclick="copyText('flexText')">Copy</button>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 20px;">
+        <label class="field-label">Session History</label>
+        <div id="history" class="status">No transcriptions yet.</div>
+      </div>
+    </div>
+
+    <!-- TAB 2: CALL RECORDING DIARIZATION -->
+    <div id="tab-call" class="tab-content">
+      <div class="panel">
+        <div class="controls">
+          <div>
+            <label class="field-label" for="callModel">ASR Model</label>
+            <select id="callModel">
+              <option value="flex" selected>Flex / Mixed (4-bit) — Recommended</option>
+              <option value="core">Core (INT4)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="callMode">Output Mode</label>
+            <select id="callMode">
+              <option value="mixed" selected>Mixed (Bangla + English)</option>
+              <option value="native">Native (Pure Bengali)</option>
+              <option value="romanized">Romanized (Banglish)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="callThreshold">Speaker Sensitivity</label>
+            <select id="callThreshold">
+              <option value="0.4">High (0.40 — catches softer speech)</option>
+              <option value="0.5" selected>Balanced (0.50 — default)</option>
+              <option value="0.6">Strict (0.60 — cleaner noisy calls)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="callStrictBnEn" checked />
+          <span><strong>Strict Bangla + English Only</strong> (guarantees only Bengali + English output across all speakers)</span>
+        </label>
+
+        <div class="box">
+          <label class="field-label">Upload Call Recording (supports up to 8 speakers)</label>
+          <input id="callFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm,.amr,.aac" />
+          <audio id="callAudioPlayer" controls style="display:none; margin-top: 6px;"></audio>
+        </div>
+
+        <div class="btn-row" style="margin-top: 16px;">
+          <button id="callRunBtn" class="btn-primary" disabled>Diarize & Transcribe Call</button>
+          <span id="callStatus" class="status">Upload a call recording to identify speakers and transcribe each turn.</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="card-head">
+          <div>
+            <strong style="font-size: 1.05rem;">Call Conversation Transcript</strong>
+            <div id="callMetrics" class="metrics">Click any speaker bubble after processing to jump audio to that timestamp.</div>
+          </div>
+          <button id="copyCallBtn" class="btn-copy" onclick="copyFullCall()" disabled>Copy Conversation</button>
+        </div>
+        <div id="turnList" class="turn-list">
+          <div class="status">No call processed yet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SPEAKER_COLORS = ["#60a5fa", "#34d399", "#f59e0b", "#f472b6", "#a78bfa", "#22d3ee", "#fb7185", "#a3e635"];
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + name).classList.add("active");
+    }
+
+    // --- TAB 1: SINGLE CLIP ---
+    let currentBlob = null;
+    let currentFilename = "recording.webm";
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let timerInterval = null;
+    let recSeconds = 0;
+
+    const recBtn = document.getElementById("recBtn");
+    const recTimer = document.getElementById("recTimer");
+    const previewAudio = document.getElementById("previewAudio");
+    const fileInput = document.getElementById("fileInput");
+    const runBtn = document.getElementById("runBtn");
+    const statusText = document.getElementById("statusText");
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(Math.floor(sec % 60)).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    recBtn.addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          clearInterval(timerInterval);
+          stream.getTracks().forEach((t) => t.stop());
+          currentBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          currentFilename = "mic_recording.webm";
+          previewAudio.src = URL.createObjectURL(currentBlob);
+          previewAudio.style.display = "block";
+          recBtn.textContent = "Start Recording";
+          recBtn.classList.remove("recording");
+          runBtn.disabled = false;
+          statusText.textContent = "Recording ready. Click 'Transcribe Audio'.";
+        };
+        mediaRecorder.start();
+        recSeconds = 0;
+        recTimer.textContent = "00:00";
+        timerInterval = setInterval(() => { recSeconds += 1; recTimer.textContent = formatTime(recSeconds); }, 1000);
+        recBtn.textContent = "Stop Recording";
+        recBtn.classList.add("recording");
+        statusText.textContent = "Recording... Speak Bangla + English naturally!";
+      } catch (err) {
+        statusText.textContent = "Microphone access denied: " + err.message;
+      }
+    });
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      currentBlob = file;
+      currentFilename = file.name;
+      previewAudio.src = URL.createObjectURL(file);
+      previewAudio.style.display = "block";
+      runBtn.disabled = false;
+      statusText.textContent = `Loaded "${file.name}". Click 'Transcribe Audio'.`;
+    });
+
+    runBtn.addEventListener("click", async () => {
+      if (!currentBlob) return;
+      runBtn.disabled = true;
+      statusText.textContent = "Running ONNX inference...";
+
+      const form = new FormData();
+      form.append("file", currentBlob, currentFilename);
+      form.append("lang", document.getElementById("lang").value);
+      form.append("mode", document.getElementById("mode").value);
+      form.append("target", document.getElementById("target").value);
+      form.append("strict_bn_en", document.getElementById("strictBnEn").checked ? "true" : "false");
+
+      try {
+        const res = await fetch("/api/transcribe", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Transcription failed");
+        renderResult("core", data.results.core);
+        renderResult("flex", data.results.flex);
+        addHistory(data);
+        statusText.textContent = `Done! Audio: ${data.audio_sec}s | Strict BN+EN: ${data.strict_bn_en ? "ON" : "OFF"}`;
+      } catch (err) {
+        statusText.textContent = "Error: " + err.message;
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+
+    function renderResult(key, obj) {
+      const textEl = document.getElementById(`${key}Text`);
+      const metricEl = document.getElementById(`${key}Metrics`);
+      if (!obj) {
+        textEl.textContent = "(skipped)";
+        textEl.classList.add("empty");
+        metricEl.textContent = "Skipped";
+        return;
+      }
+      if (obj.error) {
+        textEl.textContent = "Error: " + obj.error;
+        textEl.classList.add("empty");
+        metricEl.textContent = "Error";
+        return;
+      }
+      textEl.textContent = obj.text || "(empty output)";
+      textEl.classList.toggle("empty", !obj.text);
+      metricEl.textContent = `${obj.infer_sec}s | RTF ${obj.rtf}`;
+    }
+
+    function addHistory(data) {
+      const hist = document.getElementById("history");
+      if (hist.textContent === "No transcriptions yet.") hist.innerHTML = "";
+      const item = document.createElement("div");
+      item.className = "history-item";
+      const coreTxt = data.results.core ? (data.results.core.text || data.results.core.error || "(empty)") : "—";
+      const flexTxt = data.results.flex ? (data.results.flex.text || data.results.flex.error || "(empty)") : "—";
+      item.innerHTML = `
+        <div class="history-meta">${escapeHtml(data.filename)} • ${data.audio_sec}s • lang=${data.lang} • mode=${data.mode} • BN+EN mask=${data.strict_bn_en}</div>
+        <div><strong style="color:var(--core)">Core:</strong> ${escapeHtml(coreTxt)}</div>
+        <div><strong style="color:var(--flex)">Flex:</strong> ${escapeHtml(flexTxt)}</div>
+      `;
+      hist.prepend(item);
+    }
+
+    // --- TAB 2: CALL DIARIZATION ---
+    const callFileInput = document.getElementById("callFileInput");
+    const callAudioPlayer = document.getElementById("callAudioPlayer");
+    const callRunBtn = document.getElementById("callRunBtn");
+    const callStatus = document.getElementById("callStatus");
+    const callMetrics = document.getElementById("callMetrics");
+    const turnList = document.getElementById("turnList");
+    const copyCallBtn = document.getElementById("copyCallBtn");
+    let lastCallTurns = [];
+
+    callFileInput.addEventListener("change", () => {
+      const file = callFileInput.files[0];
+      if (!file) return;
+      callAudioPlayer.src = URL.createObjectURL(file);
+      callAudioPlayer.style.display = "block";
+      callRunBtn.disabled = false;
+      callStatus.textContent = `Loaded "${file.name}". Click 'Diarize & Transcribe Call'.`;
+    });
+
+    callRunBtn.addEventListener("click", async () => {
+      const file = callFileInput.files[0];
+      if (!file) return;
+      callRunBtn.disabled = true;
+      copyCallBtn.disabled = true;
+      callStatus.textContent = "Running Nemotron 3 Diarization + Indic-Transcribe per speaker turn...";
+      turnList.innerHTML = '<div class="status">Processing call recording...</div>';
+
+      const form = new FormData();
+      form.append("file", file, file.name);
+      form.append("lang", "bn");
+      form.append("mode", document.getElementById("callMode").value);
+      form.append("asr_model", document.getElementById("callModel").value);
+      form.append("strict_bn_en", document.getElementById("callStrictBnEn").checked ? "true" : "false");
+      form.append("threshold", document.getElementById("callThreshold").value);
+
+      try {
+        const res = await fetch("/api/diarize_transcribe", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Call diarization failed");
+
+        lastCallTurns = data.turns || [];
+        callMetrics.textContent =
+          `${data.num_speakers} speaker(s) detected • Audio: ${data.audio_sec}s • Diarization: ${data.diarize_sec}s • ASR: ${data.asr_sec}s`;
+        callStatus.textContent = `Done! Found ${lastCallTurns.length} spoken turn(s). Click any bubble to jump playback.`;
+
+        if (lastCallTurns.length === 0) {
+          turnList.innerHTML = '<div class="status">No speech segments detected above threshold. Try lowering Speaker Sensitivity to 0.40.</div>';
+        } else {
+          turnList.innerHTML = "";
+          lastCallTurns.forEach((t) => {
+            const color = SPEAKER_COLORS[(t.speaker_id - 1) % SPEAKER_COLORS.length];
+            const card = document.createElement("div");
+            card.className = "turn-card";
+            card.style.borderLeftColor = color;
+            card.onclick = () => {
+              callAudioPlayer.currentTime = t.start;
+              callAudioPlayer.play();
+            };
+            card.innerHTML = `
+              <div class="turn-header">
+                <span class="turn-speaker" style="color:${color}">${escapeHtml(t.speaker)}</span>
+                <span class="turn-time">[${formatTime(t.start)} – ${formatTime(t.end)}]</span>
+              </div>
+              <div class="turn-text">${escapeHtml(t.text)}</div>
+            `;
+            turnList.appendChild(card);
+          });
+          copyCallBtn.disabled = false;
+        }
+      } catch (err) {
+        callStatus.textContent = "Error: " + err.message;
+        turnList.innerHTML = `<div class="status" style="color:#ef4444">${escapeHtml(err.message)}</div>`;
+      } finally {
+        callRunBtn.disabled = false;
+      }
+    });
+
+    function copyFullCall() {
+      const txt = lastCallTurns
+        .map((t) => `[${formatTime(t.start)} - ${formatTime(t.end)}] ${t.speaker}: ${t.text}`)
+        .join("\n");
+      navigator.clipboard.writeText(txt);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function copyText(id) {
+      navigator.clipboard.writeText(document.getElementById(id).textContent);
+    }
+  </script>
+</body>
+</html>
