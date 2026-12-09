@@ -31,9 +31,35 @@ Technical blueprint for building a commercially unrestricted, low-latency (**sub
 
 Because the pretrained tokenizer does not contain Bengali Unicode characters, fine-tuning follows a clean 4-step NeMo workflow:
 
-### Step 1: Decide Your Dialect Transcription Target
-Sylheti, Noakhali, Barishal, and Chittagonian differ in **phonetics, morphology, and vocabulary** (not just accent). Pick one consistent target before labeling:
-* **Recommended for Streaming RNN-T:** **Verbatim transcription** in Bengali script (plus Latin script for English words). Keeps audio-to-text alignment clean and fast. If downstream apps need Standard Bangla (*Cholito*), run a small fast LLM post-processor on finalized turns.
+### Step 1: Decide Your Dialect Transcription Target (and Downstream LLM Integration)
+Sylheti, Noakhali, Barishal, and Chittagonian differ in **phonetics, morphology, and vocabulary** (not just accent). Because downstream LLMs / RAG agents only understand **Standard Bangla (*Cholito*) + English**, you must design for that explicitly—**without** breaking streaming ASR alignment:
+
+* **Why NOT force Streaming RNN-T to output Standard Bangla directly:**
+  * Streaming RNN-T / CTC relies on **monotonic alignment** between spoken syllables and written characters. Labeling Chittagonian (*"অঁনে কেন আছন?"*) or Sylheti (*"কিতা কররায়?"*) as Standard Bangla (*"আপনি কেমন আছেন?"* / *"কী করছো?"*) creates severe audio–text mismatch, hurts WER, and requires 5×–10× more labeled audio.
+* **Recommended 3-Stage Production Architecture (Streaming ASR → Dialect Normalizer → Main LLM):**
+
+```text
+[Caller Audio: Sylheti / Noakhali / Barishal / Chittagonian + English]
+        │
+        ▼  (~100–200 ms, streaming)
+1. Streaming FastConformer-RNNT (Verbatim Bengali + English script)
+   e.g. "অঁনে আঁরে একখান credit card দিবা নি?"
+        │
+        ▼  (~30–80 ms on finalized turn)
+2. Tiny Dialect Normalizer (Fine-tuned 1.5B–3B LLM, e.g., Qwen/Gemma via vLLM/llama.cpp)
+   e.g. "আপনি আমাকে একটি credit card দেবেন কি?"
+        │
+        ▼
+3. Main Reasoning / RAG / Voice-Agent LLM (Standard Bangla + English)
+```
+
+* **Why this 3-stage design wins in production:**
+  1. **10× cheaper to train:** Dialect → Standard Bangla normalization is pure **text-to-text LoRA SFT** on a tiny 1.5B–3B model (~20k–50k text pairs, ~1 hour on a single GPU) with zero extra audio recording required.
+  2. **Higher accuracy on heavy dialects:** A 1.5B–3B text LLM handles Chittagonian/Sylheti grammar & vocabulary shifts far better than a 600M streaming RNN-T decoder.
+  3. **Free ASR cleanup:** The same normalizer fixes punctuation, currency/account number formatting, and minor ASR phonetic typos before the main LLM sees the text.
+  4. **Auditability:** You keep both the **verbatim** transcript (for compliance/QA) and the **Standard Bangla** transcript (for downstream LLM/CRM workflows).
+
+*(Note: Direct Audio → Standard Bangla in a single model is only practical for **offline** call analytics using an Audio-LLM like `nvidia/canary-qwen-2.5b`, where the decoder itself is an LLM.)*
 
 ### Step 2: Train a Joint Bangla + English Tokenizer
 * Train a **SentencePiece BPE** tokenizer (**2,048 to 4,096 tokens**) on a balanced corpus of:
